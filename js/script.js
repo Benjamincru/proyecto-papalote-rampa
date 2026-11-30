@@ -262,14 +262,26 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    // Llevamos el conteo de cuántos segmentos distintos ya se exploraron,
+    // para dar la insignia de "Ecosistema" cuando se vean todos
+    const vistos = new Set();
+    function marcarVisto(indice) {
+      if (indice === null) return;
+      vistos.add(String(indice));
+      if (vistos.size === datos.length) checkBadge('ecosistema-donut');
+    }
+
     items.forEach((li) => {
       li.addEventListener('mouseenter', () => resaltar(li.dataset.legendIndex));
       li.addEventListener('mouseleave', () => resaltar(null));
+      // En celular no hay "hover": un toque también cuenta
+      li.addEventListener('click', () => marcarVisto(li.dataset.legendIndex));
     });
 
     circulos.forEach((c) => {
       c.addEventListener('mouseenter', () => resaltar(c.dataset.donutIndex));
       c.addEventListener('mouseleave', () => resaltar(null));
+      c.addEventListener('click', () => marcarVisto(c.dataset.donutIndex));
     });
   });
 
@@ -311,7 +323,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const badgeCountEl = document.getElementById('badge-count');
   const backpackEl = document.getElementById('backpack');
   let badgesObtained = new Set();
-  const totalBadges = 4; // 3 quizzes + 1 minijuego
+  // El total se calcula solo a partir de lo que existe en la página:
+  // quizzes + minijuego + árboles/acordeones con insignia + gráficas de dona.
+  // Así, si se agrega o se quita una estación, el contador no queda desfasado.
+  const idsQuiz = new Set(
+    Array.from(document.querySelectorAll('.quiz-btn')).map((b) => b.dataset.badge)
+  );
+  const idsContenedores = new Set(
+    Array.from(document.querySelectorAll('[data-tree][data-badge], [data-accordion][data-badge]'))
+      .map((el) => el.dataset.badge)
+  );
+  const totalBadges =
+    idsQuiz.size +
+    idsContenedores.size +
+    (document.querySelector('[data-donut]') ? 1 : 0) +
+    (document.getElementById('scratchCanvas') ? 1 : 0);
+  if (badgeCountEl) badgeCountEl.textContent = `0/${totalBadges}`;
 
   function checkBadge(badgeId) {
     if (!badgesObtained.has(badgeId)) {
@@ -568,23 +595,41 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    // Insignia: se gana al tocar TODAS las ramas al menos una vez
+    const badgeId = tree.dataset.badge;
+    const ramasVistas = new Set();
+
     ramas.forEach((rama) => {
       rama.addEventListener('click', () => {
         ramas.forEach((r) => r.classList.remove('is-active'));
         rama.classList.add('is-active');
         const i = Number(rama.dataset.treeIndex);
         detalle.textContent = textos[i] || '';
+
+        if (badgeId) {
+          ramasVistas.add(i);
+          if (ramasVistas.size === ramas.length) checkBadge(badgeId);
+        }
       });
     });
   });
 
   // --- Estación ADAPTACIÓN: tarjetas de especies expandibles (acordeón) ---
   document.querySelectorAll('[data-accordion]').forEach((grupo) => {
-    grupo.querySelectorAll('[data-accordion-item]').forEach((item) => {
+    const items = grupo.querySelectorAll('[data-accordion-item]');
+    const badgeId = grupo.dataset.badge;
+    const abiertas = new Set();
+
+    items.forEach((item, i) => {
       item.addEventListener('click', () => {
         item.classList.toggle('is-open');
         const abierto = item.classList.contains('is-open');
         item.querySelector('.species-toggle').textContent = abierto ? '×' : '+';
+
+        if (abierto && badgeId) {
+          abiertas.add(i);
+          if (abiertas.size === items.length) checkBadge(badgeId);
+        }
       });
     });
   });
